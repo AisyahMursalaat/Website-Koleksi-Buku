@@ -1,0 +1,426 @@
+import React, { useState, useEffect } from "react";
+import { Book } from "@/entities/Book";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  ArrowLeft,
+  Star,
+  Calendar,
+  BookOpen,
+  MapPin,
+  Edit,
+  Save,
+  X,
+  Clock,
+  CheckCircle,
+  Target,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { format } from "date-fns";
+import { motion } from "framer-motion";
+
+const statusIcons = {
+  "want-to-read": Target,
+  reading: Clock,
+  completed: CheckCircle,
+};
+
+const statusColors = {
+  "want-to-read": "bg-blue-100 text-blue-800",
+  reading: "bg-amber-100 text-amber-800",
+  completed: "bg-green-100 text-green-800",
+};
+
+const categoryColors = {
+  fiction: "bg-purple-100 text-purple-800",
+  "non-fiction": "bg-indigo-100 text-indigo-800",
+  science: "bg-cyan-100 text-cyan-800",
+  history: "bg-orange-100 text-orange-800",
+  biography: "bg-pink-100 text-pink-800",
+  philosophy: "bg-violet-100 text-violet-800",
+  art: "bg-rose-100 text-rose-800",
+  technology: "bg-emerald-100 text-emerald-800",
+  "self-help": "bg-lime-100 text-lime-800",
+  poetry: "bg-fuchsia-100 text-fuchsia-800",
+};
+
+export default function BookDetail() {
+  const navigate = useNavigate();
+  const [book, setBook] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedBook, setEditedBook] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+
+  const loadBook = React.useCallback(
+    async (bookId) => {
+      setIsLoading(true);
+      try {
+        const books = await Book.list();
+        const foundBook = books.find((b) => b.id === bookId);
+        if (foundBook) {
+          setBook(foundBook);
+          setEditedBook(foundBook);
+        } else {
+          navigate(createPageUrl("Home"));
+        }
+      } catch (error) {
+        console.error("Error loading book:", error);
+        navigate(createPageUrl("Home"));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [navigate]
+  ); // Added navigate as a dependency
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const bookId = urlParams.get("id");
+    if (bookId) {
+      loadBook(bookId);
+    } else {
+      navigate(createPageUrl("Home"));
+    }
+  }, [loadBook, navigate]); // Added loadBook as a dependency
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await Book.update(book.id, editedBook);
+      setBook(editedBook);
+      setIsEditing(false);
+    } catch (error) {
+      console.error("Error updating book:", error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setEditedBook(book);
+    setIsEditing(false);
+  };
+
+  const StatusIcon = book?.reading_status
+    ? statusIcons[book.reading_status]
+    : Target;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+          className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full"
+        />
+        <span className="ml-3 text-slate-600">Loading book details...</span>
+      </div>
+    );
+  }
+
+  if (!book) return null;
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <header className="mb-8">
+        <div className="flex items-center justify-between">
+          <Button
+            variant="outline"
+            onClick={() => navigate(createPageUrl("Home"))}
+            className="flex items-center gap-2 hover:bg-slate-50"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Library
+          </Button>
+
+          <div className="flex gap-2">
+            {!isEditing ? (
+              <Button
+                onClick={() => setIsEditing(true)}
+                className="bg-amber-500 hover:bg-amber-600"
+              >
+                <Edit className="w-4 h-4 mr-2" />
+                Edit Book
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleCancel}
+                  disabled={isSaving}
+                >
+                  <X className="w-4 h-4 mr-2" />
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={isSaving}
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  <Save className="w-4 h-4 mr-2" />
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="grid lg:grid-cols-3 gap-8">
+        {/* Book Cover and Basic Info */}
+        <aside className="lg:col-span-1">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="sticky top-8"
+          >
+            <Card className="book-shadow border-0 overflow-hidden">
+              {/* Cover Image */}
+              <div className="aspect-[3/4] bg-gradient-to-br from-slate-100 to-slate-200 relative">
+                {book.cover_image ? (
+                  <img
+                    src={book.cover_image}
+                    alt={`Cover of ${book.title}`}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-6">
+                    <BookOpen className="w-16 h-16 mb-4" />
+                    <div className="text-center">
+                      <div className="font-semibold text-slate-600 text-lg leading-tight mb-2">
+                        {book.title}
+                      </div>
+                      <div className="text-sm">{book.author}</div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Rating overlay */}
+                {book.rating && (
+                  <div className="absolute bottom-4 left-4 bg-black/70 backdrop-blur-sm rounded-full px-3 py-1 flex items-center gap-1">
+                    <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                    <span className="text-white text-sm font-medium">
+                      {book.rating}/5
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <CardContent className="p-6">
+                {/* Status Badge */}
+                <div className="mb-4">
+                  {!isEditing ? (
+                    <Badge
+                      className={`${
+                        statusColors[book.reading_status]
+                      } border-0 shadow-sm`}
+                    >
+                      <StatusIcon className="w-4 h-4 mr-2" />
+                      {book.reading_status?.replace("-", " ") || "Unknown"}
+                    </Badge>
+                  ) : (
+                    <Select
+                      value={editedBook.reading_status || ""}
+                      onValueChange={(value) =>
+                        setEditedBook({ ...editedBook, reading_status: value })
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select reading status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="want-to-read">
+                          Want to Read
+                        </SelectItem>
+                        <SelectItem value="reading">
+                          Currently Reading
+                        </SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+
+                {/* Rating */}
+                {!isEditing ? (
+                  book.rating && (
+                    <div className="flex items-center gap-2 mb-4">
+                      <span className="text-sm text-slate-600">
+                        Your Rating:
+                      </span>
+                      <div className="flex">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-4 h-4 ${
+                              star <= book.rating
+                                ? "text-amber-400 fill-amber-400"
+                                : "text-slate-300"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )
+                ) : (
+                  <div className="mb-4">
+                    <label className="text-sm text-slate-600 mb-2 block">
+                      Rating (1-5):
+                    </label>
+                    <Select
+                      value={editedBook.rating?.toString() || ""}
+                      onValueChange={(value) =>
+                        setEditedBook({
+                          ...editedBook,
+                          rating: parseInt(value),
+                        })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select rating" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 Star</SelectItem>
+                        <SelectItem value="2">2 Stars</SelectItem>
+                        <SelectItem value="3">3 Stars</SelectItem>
+                        <SelectItem value="4">4 Stars</SelectItem>
+                        <SelectItem value="5">5 Stars</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {/* Quick Info */}
+                <div className="space-y-3 text-sm">
+                  {book.pages && (
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <BookOpen className="w-4 h-4" />
+                      {book.pages} pages
+                    </div>
+                  )}
+
+                  {book.publication_year && (
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Calendar className="w-4 h-4" />
+                      Published {book.publication_year}
+                    </div>
+                  )}
+
+                  {book.location && (
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <MapPin className="w-4 h-4" />
+                      {book.location}
+                    </div>
+                  )}
+
+                  {book.purchase_date && (
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <Calendar className="w-4 h-4" />
+                      Added{" "}
+                      {format(new Date(book.purchase_date), "MMM d, yyyy")}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </aside>
+
+        {/* Detailed Information */}
+        <article className="lg:col-span-2 space-y-6">
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+          >
+            <Card className="book-shadow border-0">
+              <CardHeader className="pb-4">
+                <div className="flex flex-wrap gap-3 mb-4">
+                  {book.category && (
+                    <Badge
+                      className={`${
+                        categoryColors[book.category] ||
+                        "bg-gray-100 text-gray-800"
+                      } border-0`}
+                    >
+                      {book.category.replace("-", " ")}
+                    </Badge>
+                  )}
+                  {book.isbn && (
+                    <Badge variant="outline">ISBN: {book.isbn}</Badge>
+                  )}
+                </div>
+
+                <h1 className="text-3xl font-bold text-slate-800 leading-tight mb-2">
+                  {book.title}
+                </h1>
+                <address className="text-lg text-slate-600 not-italic">
+                  by {book.author}
+                </address>
+              </CardHeader>
+
+              <CardContent>
+                {/* Description */}
+                <section className="mb-8">
+                  <h2 className="text-lg font-semibold text-slate-800 mb-3">
+                    Description
+                  </h2>
+                  {book.description ? (
+                    <p className="text-slate-700 leading-relaxed">
+                      {book.description}
+                    </p>
+                  ) : (
+                    <p className="text-slate-500 italic">
+                      No description available
+                    </p>
+                  )}
+                </section>
+
+                {/* Personal Notes */}
+                <section>
+                  <h2 className="text-lg font-semibold text-slate-800 mb-3">
+                    My Notes
+                  </h2>
+                  {!isEditing ? (
+                    book.notes ? (
+                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                        <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                          {book.notes}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500 italic">
+                        No notes yet. Click edit to add your thoughts!
+                      </p>
+                    )
+                  ) : (
+                    <Textarea
+                      placeholder="Add your thoughts, quotes, or reflections about this book..."
+                      value={editedBook.notes || ""}
+                      onChange={(e) =>
+                        setEditedBook({ ...editedBook, notes: e.target.value })
+                      }
+                      className="min-h-[120px]"
+                    />
+                  )}
+                </section>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </article>
+      </main>
+    </div>
+  );
+}

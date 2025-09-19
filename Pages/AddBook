@@ -1,0 +1,484 @@
+import React, { useState } from "react";
+import { Book } from "@/entities/Book";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Save, BookOpen, Upload } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { motion } from "framer-motion";
+
+export default function AddBook() {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: "",
+    author: "",
+    isbn: "",
+    publication_year: "",
+    category: "",
+    description: "",
+    cover_image: "",
+    pages: "",
+    rating: "",
+    reading_status: "want-to-read",
+    notes: "",
+    purchase_date: "",
+    location: "",
+  });
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  const handleInputChange = (field, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+
+    // Clear error when user starts typing
+    if (errors[field]) {
+      setErrors((prev) => ({
+        ...prev,
+        [field]: "",
+      }));
+    }
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    if (!formData.title.trim()) {
+      newErrors.title = "Book title is required";
+    }
+
+    if (!formData.author.trim()) {
+      newErrors.author = "Author name is required";
+    }
+
+    if (
+      formData.publication_year &&
+      (isNaN(formData.publication_year) ||
+        formData.publication_year < 1000 ||
+        formData.publication_year > new Date().getFullYear())
+    ) {
+      newErrors.publication_year = "Please enter a valid year";
+    }
+
+    if (formData.pages && (isNaN(formData.pages) || formData.pages < 1)) {
+      newErrors.pages = "Please enter a valid page count";
+    }
+
+    if (
+      formData.rating &&
+      (isNaN(formData.rating) || formData.rating < 0 || formData.rating > 5)
+    ) {
+      newErrors.rating = "Rating must be between 0 and 5";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      // Convert string numbers to actual numbers
+      const bookData = {
+        ...formData,
+        publication_year: formData.publication_year
+          ? parseInt(formData.publication_year)
+          : undefined,
+        pages: formData.pages ? parseInt(formData.pages) : undefined,
+        rating: formData.rating ? parseFloat(formData.rating) : undefined,
+      };
+
+      // Remove empty strings
+      Object.keys(bookData).forEach((key) => {
+        if (bookData[key] === "") {
+          delete bookData[key];
+        }
+      });
+
+      await Book.create(bookData);
+      navigate(createPageUrl("Home"));
+    } catch (error) {
+      console.error("Error creating book:", error);
+      setErrors({ submit: "Failed to add book. Please try again." });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <header className="mb-8">
+        <div className="flex items-center gap-4 mb-4">
+          <Button
+            variant="outline"
+            onClick={() => navigate(createPageUrl("Home"))}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Library
+          </Button>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <h1 className="text-3xl font-bold text-slate-800 mb-2">
+            Add New Book
+          </h1>
+          <p className="text-slate-600">
+            Expand your personal library collection
+          </p>
+        </motion.div>
+      </header>
+
+      {/* Form */}
+      <motion.main
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+      >
+        <Card className="book-shadow border-0">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-amber-500" />
+              Book Information
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {errors.submit && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <p className="text-red-600 text-sm">{errors.submit}</p>
+                </div>
+              )}
+
+              {/* Essential Information */}
+              <section className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="title"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Title *
+                  </Label>
+                  <Input
+                    id="title"
+                    placeholder="Enter book title"
+                    value={formData.title}
+                    onChange={(e) => handleInputChange("title", e.target.value)}
+                    className={
+                      errors.title ? "border-red-300 focus:border-red-500" : ""
+                    }
+                  />
+                  {errors.title && (
+                    <p className="text-red-500 text-sm">{errors.title}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="author"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Author *
+                  </Label>
+                  <Input
+                    id="author"
+                    placeholder="Enter author name"
+                    value={formData.author}
+                    onChange={(e) =>
+                      handleInputChange("author", e.target.value)
+                    }
+                    className={
+                      errors.author ? "border-red-300 focus:border-red-500" : ""
+                    }
+                  />
+                  {errors.author && (
+                    <p className="text-red-500 text-sm">{errors.author}</p>
+                  )}
+                </div>
+              </section>
+
+              {/* Publication Details */}
+              <section className="grid md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="isbn"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    ISBN
+                  </Label>
+                  <Input
+                    id="isbn"
+                    placeholder="978-0-123456-78-9"
+                    value={formData.isbn}
+                    onChange={(e) => handleInputChange("isbn", e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="publication_year"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Publication Year
+                  </Label>
+                  <Input
+                    id="publication_year"
+                    type="number"
+                    placeholder="2024"
+                    min="1000"
+                    max={new Date().getFullYear()}
+                    value={formData.publication_year}
+                    onChange={(e) =>
+                      handleInputChange("publication_year", e.target.value)
+                    }
+                    className={
+                      errors.publication_year
+                        ? "border-red-300 focus:border-red-500"
+                        : ""
+                    }
+                  />
+                  {errors.publication_year && (
+                    <p className="text-red-500 text-sm">
+                      {errors.publication_year}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="pages"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Pages
+                  </Label>
+                  <Input
+                    id="pages"
+                    type="number"
+                    placeholder="300"
+                    min="1"
+                    value={formData.pages}
+                    onChange={(e) => handleInputChange("pages", e.target.value)}
+                    className={
+                      errors.pages ? "border-red-300 focus:border-red-500" : ""
+                    }
+                  />
+                  {errors.pages && (
+                    <p className="text-red-500 text-sm">{errors.pages}</p>
+                  )}
+                </div>
+              </section>
+
+              {/* Category and Status */}
+              <section className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-slate-700">
+                    Category
+                  </Label>
+                  <Select
+                    value={formData.category}
+                    onValueChange={(value) =>
+                      handleInputChange("category", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fiction">Fiction</SelectItem>
+                      <SelectItem value="non-fiction">Non-Fiction</SelectItem>
+                      <SelectItem value="science">Science</SelectItem>
+                      <SelectItem value="history">History</SelectItem>
+                      <SelectItem value="biography">Biography</SelectItem>
+                      <SelectItem value="philosophy">Philosophy</SelectItem>
+                      <SelectItem value="art">Art</SelectItem>
+                      <SelectItem value="technology">Technology</SelectItem>
+                      <SelectItem value="self-help">Self-Help</SelectItem>
+                      <SelectItem value="poetry">Poetry</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-slate-700">
+                    Reading Status
+                  </Label>
+                  <Select
+                    value={formData.reading_status}
+                    onValueChange={(value) =>
+                      handleInputChange("reading_status", value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="want-to-read">Want to Read</SelectItem>
+                      <SelectItem value="reading">Currently Reading</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </section>
+
+              {/* Personal Information */}
+              <section className="grid md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="rating"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Rating (0-5)
+                  </Label>
+                  <Input
+                    id="rating"
+                    type="number"
+                    placeholder="4.5"
+                    min="0"
+                    max="5"
+                    step="0.1"
+                    value={formData.rating}
+                    onChange={(e) =>
+                      handleInputChange("rating", e.target.value)
+                    }
+                    className={
+                      errors.rating ? "border-red-300 focus:border-red-500" : ""
+                    }
+                  />
+                  {errors.rating && (
+                    <p className="text-red-500 text-sm">{errors.rating}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="purchase_date"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Date Added
+                  </Label>
+                  <Input
+                    id="purchase_date"
+                    type="date"
+                    value={formData.purchase_date}
+                    onChange={(e) =>
+                      handleInputChange("purchase_date", e.target.value)
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="location"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    Location
+                  </Label>
+                  <Input
+                    id="location"
+                    placeholder="Bookshelf A, Room 1"
+                    value={formData.location}
+                    onChange={(e) =>
+                      handleInputChange("location", e.target.value)
+                    }
+                  />
+                </div>
+              </section>
+
+              {/* Cover Image */}
+              <section className="space-y-2">
+                <Label
+                  htmlFor="cover_image"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Cover Image URL
+                </Label>
+                <Input
+                  id="cover_image"
+                  type="url"
+                  placeholder="https://example.com/book-cover.jpg"
+                  value={formData.cover_image}
+                  onChange={(e) =>
+                    handleInputChange("cover_image", e.target.value)
+                  }
+                />
+              </section>
+
+              {/* Description */}
+              <section className="space-y-2">
+                <Label
+                  htmlFor="description"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Description
+                </Label>
+                <Textarea
+                  id="description"
+                  placeholder="Enter book description or synopsis..."
+                  value={formData.description}
+                  onChange={(e) =>
+                    handleInputChange("description", e.target.value)
+                  }
+                  className="min-h-[100px]"
+                />
+              </section>
+
+              {/* Notes */}
+              <section className="space-y-2">
+                <Label
+                  htmlFor="notes"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Personal Notes
+                </Label>
+                <Textarea
+                  id="notes"
+                  placeholder="Your thoughts, quotes, or reflections about this book..."
+                  value={formData.notes}
+                  onChange={(e) => handleInputChange("notes", e.target.value)}
+                  className="min-h-[100px]"
+                />
+              </section>
+
+              {/* Submit Button */}
+              <div className="flex justify-end pt-6">
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-8 py-2 flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  {isLoading ? "Adding Book..." : "Add Book to Library"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </motion.main>
+    </div>
+  );
+}

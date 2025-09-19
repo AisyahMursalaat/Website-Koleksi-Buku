@@ -1,0 +1,83 @@
+import React from "react";
+import { Link, useLocation } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { 
+  BookOpen, 
+  Library, 
+  Plus, 
+  Search, 
+  BookMarked, 
+  Settings,
+  Menu,
+  X
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export default function Layout({ children, currentPageName }) {
+  const location = useLocation();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+
+  const navigationItems = [
+    {
+      title: "My Library",
+      url: createPageUrl("Home"),
+      icon: Library,
+      description: "Browse your collection"
+    },
+    {
+      title: "Add Book",
+      url: createPageUrl("AddBook"),
+      icon: Plus,
+      description: "Add new books"
+    },
+    {
+      title: "Categories",
+      url: createPageUrl("Categories"),
+      icon: BookMarked,
+      description: "Browse by category"
+    },
+  ];
+
+  const isActivePage = (url) => {
+    return location.pathname === url;
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-cream-50 to-amber-50">
+      <style>{`
+        :root {
+          --navy: #1e293b;
+          --gold: #f59e0b;
+          --cream: #fefce8;
+          --sage: #84cc16;
+        }
+        
+        * {
+          scroll-behavior: smooth;
+        }
+        
+        .book-shadow {
+          box-shadow: 0 4px 20px rgba(30, 41, 59, 0.15);
+        }
+        
+        .hover-lift {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .hover-lift:hover {
+          transform: translateY(-8px);
+          box-shadow: 0 20px 40px rgba(30, 41, 59, 0.2);
+        }
+        
+        .glass-effect {
+          backdrop-filter: blur(12px);
+          background: rgba(255, 255, 255, 0.9);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .nav-link {
+          position: relative;
+          overflow: hidden;
+        }
+        
+ 

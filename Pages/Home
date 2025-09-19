@@ -1,0 +1,237 @@
+import React, { useState, useEffect, useCallback } from "react";
+import { Book } from "@/entities/Book";
+import { Button } from "@/components/ui/button";
+import { Plus, Grid3X3, List, BookOpenCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import { motion, AnimatePresence } from "framer-motion";
+
+import BookCard from "../components/books/BookCard";
+import SearchAndFilter from "../components/books/SearchAndFilter";
+import StatsCards from "../components/books/StatsCards";
+
+export default function Home() {
+  const [books, setBooks] = useState([]);
+  const [filteredBooks, setFilteredBooks] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [isLoading, setIsLoading] = useState(true);
+  const [viewMode, setViewMode] = useState("grid");
+  const [selectedBook, setSelectedBook] = useState(null);
+
+  const loadBooks = async () => {
+    setIsLoading(true);
+    try {
+      const fetchedBooks = await Book.list("-created_date");
+      setBooks(fetchedBooks);
+    } catch (error) {
+      console.error("Error loading books:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const filterBooks = useCallback(() => {
+    let filtered = [...books];
+
+    // Text search
+    if (searchTerm) {
+      filtered = filtered.filter(
+        (book) =>
+          book.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          book.author?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          book.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+    }
+
+    // Category filter
+    if (selectedCategory && selectedCategory !== "all") {
+      filtered = filtered.filter((book) => book.category === selectedCategory);
+    }
+
+    // Status filter
+    if (selectedStatus && selectedStatus !== "all") {
+      filtered = filtered.filter(
+        (book) => book.reading_status === selectedStatus
+      );
+    }
+
+    setFilteredBooks(filtered);
+  }, [books, searchTerm, selectedCategory, selectedStatus]);
+
+  useEffect(() => {
+    loadBooks();
+  }, []);
+
+  useEffect(() => {
+    filterBooks();
+  }, [filterBooks]);
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setSelectedCategory("all");
+    setSelectedStatus("all");
+  };
+
+  const hasActiveFilters =
+    searchTerm ||
+    (selectedCategory && selectedCategory !== "all") ||
+    (selectedStatus && selectedStatus !== "all");
+
+  const handleBookClick = (book) => {
+    setSelectedBook(book);
+    window.location.href = createPageUrl("BookDetail") + `?id=${book.id}`;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+          className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full"
+        />
+        <span className="ml-3 text-slate-600">Loading your library...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header Section */}
+      <header className="mb-8">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <motion.h1
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent mb-2"
+            >
+              My Personal Library
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.1 }}
+              className="text-slate-600"
+            >
+              Discover, organize, and track your reading journey
+            </motion.p>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="flex items-center gap-3"
+          >
+            <div className="hidden sm:flex items-center gap-1 bg-white/60 backdrop-blur-sm rounded-lg p-1">
+              <Button
+                variant={viewMode === "grid" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("grid")}
+                className="text-xs"
+              >
+                <Grid3X3 className="w-4 h-4" />
+              </Button>
+              <Button
+                variant={viewMode === "list" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="text-xs"
+              >
+                <List className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <Link to={createPageUrl("AddBook")}>
+              <Button className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg hover:shadow-xl transition-all duration-300">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Book
+              </Button>
+            </Link>
+          </motion.div>
+        </div>
+      </header>
+
+      {/* Stats Cards */}
+      <StatsCards books={books} />
+
+      {/* Search and Filter */}
+      <SearchAndFilter
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        selectedStatus={selectedStatus}
+        onStatusChange={setSelectedStatus}
+        onClearFilters={clearFilters}
+        hasActiveFilters={hasActiveFilters}
+      />
+
+      {/* Results Summary */}
+      <div className="flex items-center justify-between mb-6">
+        <p className="text-sm text-slate-600">
+          {filteredBooks.length === books.length
+            ? `Showing all ${books.length} books`
+            : `Found ${filteredBooks.length} of ${books.length} books`}
+        </p>
+      </div>
+
+      {/* Books Grid */}
+      <section className="mb-12">
+        <AnimatePresence mode="wait">
+          {filteredBooks.length === 0 && !isLoading ? (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="text-center py-16"
+            >
+              <BookOpenCheck className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+              <h3 className="text-xl font-semibold text-slate-600 mb-2">
+                {books.length === 0
+                  ? "No books in your library yet"
+                  : "No books match your search"}
+              </h3>
+              <p className="text-slate-500 mb-6">
+                {books.length === 0
+                  ? "Start building your personal library by adding your first book!"
+                  : "Try adjusting your search terms or filters to find more books."}
+              </p>
+              {books.length === 0 && (
+                <Link to={createPageUrl("AddBook")}>
+                  <Button className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Your First Book
+                  </Button>
+                </Link>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className={
+                viewMode === "grid"
+                  ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6"
+                  : "space-y-4"
+              }
+            >
+              {filteredBooks.map((book, index) => (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  onClick={handleBookClick}
+                  index={index}
+                />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+    </div>
+  );
+}
